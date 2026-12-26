@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b21">
+  <meta name="description" content="KarFM is an offline Android car music player with Bluetooth audio, an equalizer and adjustable speed-aware volume.">
+  <meta property="og:title" content="KarFM — Neon drive audio">
+  <meta property="og:description" content="Local music, Bluetooth and speed-aware volume for Android.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://imranxwe2.github.io/KarFM/drive-scene.svg">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <title>KarFM — Neon drive audio</title>
+</head>
+<body>
+  <div class="shell">
+    <nav aria-label="Main navigation">
+      <a class="brand" href="#top"><img src="mark.svg" alt="" width="35" height="35"> KarFM</a>
+      <div class="nav-links"><a href="#console">Drive console</a><a href="https://github.com/imranxwe2/KarFM">GitHub ↗</a></div>
+    </nav>
+    <main id="top">
+      <section class="hero">
+        <div class="intro">
+          <p class="eyebrow"><span class="pulse"></span> ANDROID · DRIVE AUDIO</p>
+          <h1>Kar<span>FM</span></h1>
+          <p class="lead">Your music, tuned to the road.</p>
+          <p class="sub">Play your local tracks over Bluetooth, shape the sound and let volume follow your speed.</p>
+          <a class="download" href="KarFM-1.0-debug.apk" download>↓ Download APK <b>1.0</b></a>
+          <p class="meta">Android 8.0+ · Offline playback · Debug build</p>
+          <a class="backup" href="https://github.com/imranxwe2/KarFM/raw/main/docs/KarFM-1.0-debug.apk">Download from GitHub ↗</a>
+        </div>
+        <figure class="scene">
+          <img src="drive-scene.svg" alt="An angular sports coupe in front of a striped neon sunset and a perspective grid">
+          <figcaption><span>NEON DRIVE</span><span>FM / 01</span></figcaption>
+        </figure>
+      </section>
+    </main>
+  </div>
+  <section class="feature-band" aria-labelledby="features">
+    <div class="shell">
+      <p class="eyebrow">01 / THE PLAYER</p>
+      <h2 id="features">Built for the <em>drive.</em></h2>
+      <div class="features">
+        <article><span class="num">01</span><h3>Local library</h3><p>Choose downloaded audio files and play them in the background with media controls.</p></article>
+        <article><span class="num">02</span><h3>Speed-aware volume</h3><p>Phone GPS drives an editable speed-to-volume curve. Set a ceiling or turn it off.</p></article>
+        <article><span class="num">03</span><h3>Sound &amp; Bluetooth</h3><p>Adjust EQ bands in dB, save output profiles and use in-app gain when car volume sync is limited.</p></article>
+      </div>
+    </div>
+  </section>
+  <section id="console" class="shell console-section">
+    <div class="section-heading"><p class="eyebrow">02 / INTERACTIVE PREVIEW</p><h2>Drive <em>console.</em></h2>
+      <p>Explore a sample volume curve. This browser preview simulates speed and volume without accessing your location or audio.</p></div>
+    <div class="console">
+      <div class="readouts">
+        <div><span>SPEED</span><strong id="speedRead">60</strong><small>km/h</small></div>
+        <div><span>OUTPUT</span><strong id="outputRead">62</strong><small>%</small></div>
+      </div>
+      <div class="plot-wrap"><svg id="plot" viewBox="0 0 600 210" role="img" aria-label="Sample speed and volume graph"></svg></div>
+      <label class="range-label" for="speed">Simulated speed <span id="speedLabel">60 km/h</span></label>
+      <input id="speed" type="range" min="0" max="120" value="60">
+      <label class="range-label" for="base">Base volume <span id="baseLabel">50%</span></label>
+      <input id="base" type="range" min="0" max="100" value="50">
+      <div class="console-options"><label><input id="auto" type="checkbox" checked> Automatic boost</label><button id="reset" type="button">Reset preview</button></div>
+      <p class="console-note" id="boostRead">+12% speed boost · capped at 85%</p>
+    </div>
+  </section>
+  <section class="shell faq">
+    <p class="eyebrow">03 / SETUP</p><h2>Before you <em>drive.</em></h2>
+    <details open><summary>How do I install KarFM?</summary><p>Download the APK on your Android phone and follow the system installation prompt. Android may ask you to allow installs from your browser or file manager. Keep Play Protect enabled and review any warnings. This is a debug build for testing.</p></details>
+    <details><summary>How does Bluetooth volume work?</summary><p>Pair your phone with the car and select Bluetooth media input. If phone and car volume do not sync, try In-app gain mode in Sound. It adjusts KarFM’s playback level up to the source level. Set a comfortable car volume while parked.</p></details>
+    <details><summary>Does it need Google Maps?</summary><p>No. KarFM reads speed from the phone’s GPS when automatic volume is enabled. Grant precise location permission and enable device location. GPS loss returns the volume to its base level.</p></details>
+    <details><summary>What if my car lacks Bluetooth media?</summary><p>A compatible Bluetooth-to-AUX receiver can provide a media input for a car with an AUX port. KarFM cannot control an independent car amplifier directly.</p></details>
+    <details><summary>What happens when audio disconnects?</summary><p>KarFM can pause when Android reports a disconnect or a previously detected Bluetooth route is lost. Test this with your car while parked.</p></details>
+  </section>
+  <footer class="shell"><span>KarFM · Made by <a href="https://github.com/imranxwe2">Imran</a></span><a href="https://github.com/imranxwe2/KarFM/issues">Report an issue ↗</a><a href="KarFM-1.0-debug.apk" download>Download APK ↓</a></footer>
+  <script src="console.js" defer></script>
+</body>
+</html>

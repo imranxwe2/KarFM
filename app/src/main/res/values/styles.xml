@@ -1,0 +1,10 @@
+<resources>
+    <style name="KarFMTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#45F3E5</item>
+        <item name="android:colorPrimary">#1C1435</item>
+        <item name="android:colorPrimaryDark">#100B21</item>
+        <item name="android:windowBackground">#100B21</item>
+        <item name="android:statusBarColor">#100B21</item>
+        <item name="android:navigationBarColor">#100B21</item>
+    </style>
+</resources>

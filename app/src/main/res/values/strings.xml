@@ -1,0 +1,14 @@
+<resources>
+    <string name="in_app_gain">In-app gain mode</string>
+    <string name="pause_bluetooth">Pause on Bluetooth loss</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="automatic_volume">Automatic volume</string>
+    <string name="ceiling_value">Automatic ceiling  /  %1$d%%</string>
+    <string name="timer_off">SLEEP TIMER  /  OFF</string>
+    <string name="timer_minutes">SLEEP TIMER  /  %1$d MIN</string>
+    <string name="output_profile">OUTPUT PROFILE  /  %1$s</string>
+    <string name="gain_value">Base gain  %1$d / %2$d    ·    Output %3$d</string>
+    <string name="volume_value">Base volume  %1$d / %2$d    ·    Output %3$d</string>
+    <string name="curve_point">%1$d km/h  ·  +%2$d%%</string>
+    <string name="eq_band_value">%1$s   %2$d dB  ·  Tap to edit</string>
+</resources>
