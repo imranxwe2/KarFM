@@ -1,10 +1,10 @@
-# KarFM
+# KarFM – Android Car Music Player with Speed-Linked Remix
 
-**[Visit the KarFM landing page](https://imranxwe2.github.io/KarFM/)** · **[Download Android APK 1.1](https://imranxwe2.github.io/KarFM/KarFM-1.1-debug.apk)**
+**[Visit the KarFM landing page](https://imranxwe2.github.io/KarFM/)** · **[Download Android APK 1.2](https://imranxwe2.github.io/KarFM/KarFM-1.2-debug.apk)** · **[Drive Mode guide](https://imranxwe2.github.io/KarFM/drive-mode.html)**
 
 The downloadable APK is a debug build for testing. The web page includes an interactive speed, intensity and gain simulation.
 
-An Android local music player with Bluetooth media playback and optional GPS-based volume adjustment.
+KarFM is an Android car music player with speed-linked remixing and automatic volume based on GPS driving speed. Drive Mode is on by default and asks for precise location permission. You can turn it off at any time.
 
 The neon interface separates **Player**, **Drive Mode**, **Sound** and **Library**. Drive Mode adds a continuous, speed-linked remix and a parked test console.
 
@@ -31,7 +31,7 @@ The static landing page lives in `docs/`. Open `docs/index.html` locally or serv
 1. Pair the phone with the car using the phone’s Bluetooth settings and select the car’s Bluetooth media input.
 2. Open **Library → Add music folder** and select a folder in Android’s document picker. Subfolders are included. You can still use **Add audio files** for individual tracks.
 3. Select a track and set the base volume. Playback continues in the background and supports media controls.
-4. Open **Drive Mode**, enable **Speed-linked remix**, and grant precise location permission. Device location must be enabled. The older **Automatic volume** control in Player is mutually exclusive with Drive Mode.
+4. Drive Mode is on by default. Grant precise location permission when prompted and enable device location. The **Legacy volume boost** control in Player is mutually exclusive with Drive Mode.
 5. Drag the intensity graph points vertically. The grid marks every 5 km/h, while playback uses a continuous curve. Enable **Parked speed test** to simulate speed while stationary. Leaving the screen ends the simulation.
 6. Folder tracks play normally until analysis completes. The Library shows each track’s estimated tempo, energy bands, pitch estimates and selected sections, or its flat status.
 

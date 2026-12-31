@@ -47,3 +47,10 @@ footer{border-top:1px solid var(--line);padding:22px 0 32px;flex-wrap:wrap;font-
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .readouts{flex-wrap:wrap}
 .readouts div:nth-child(3) strong{color:var(--cyan)}
+.guide-link{margin-top:28px;color:var(--cyan);font-weight:700}
+.guide{max-width:800px;padding:56px 0 70px;color:var(--muted)}
+.guide h1{font:850 clamp(38px,6vw,68px)/1.06 system-ui,sans-serif;letter-spacing:-.055em;color:var(--ink);text-shadow:none;margin:10px 0 22px}
+.guide h2{font-size:clamp(25px,4vw,38px);color:var(--ink);margin:34px 0 12px}
+.guide p,.guide li{margin-bottom:12px}
+.guide a{color:var(--cyan)}
+.nav-links{flex-wrap:wrap;justify-content:flex-end}

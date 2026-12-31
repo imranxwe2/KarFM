@@ -159,7 +159,11 @@ public class PlayerService extends Service implements LocationListener {
         for (int i = 0; i < points.length; i++) points[i] = prefs.getInt("point" + i, VolumeCurve.DEFAULTS[i]);
         String saved = prefs.getString("tracks", "");
         if (!saved.isEmpty()) for (String s : saved.split("\\n")) if (!s.isEmpty()) tracks.add(Uri.parse(s));
-        driveMode = prefs.getBoolean("driveMode", false);
+        driveMode = prefs.getBoolean("driveMode", true);
+        // Drive Mode owns the gain curve when enabled.
+        if(driveMode && auto) {
+            auto=false; prefs.edit().putBoolean("auto",false).apply();
+        }
         for (int i=0;i<5;i++) drivePoints[i]=prefs.getInt("drivePoint"+i,DriveCurve.DEFAULT[i]);
         resumeIndex = prefs.getInt("resumeIndex", -1);
         resumePosition = prefs.getInt("resumePosition", 0);
@@ -326,6 +330,9 @@ public class PlayerService extends Service implements LocationListener {
     }
     public FolderLibrary folders() { return folders; }
     public boolean driveMode() { return driveMode; }
+    public boolean needsDriveConsent() {
+        return driveMode && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED;
+    }
     public int[] drivePoints() { return drivePoints.clone(); }
     public void setDrivePoints(int[] p) {
         drivePoints=p.clone(); SharedPreferences.Editor e=prefs.edit();

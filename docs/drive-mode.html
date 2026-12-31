@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b21">
+  <title>KarFM Drive Mode Guide – Speed-Based Volume &amp; Music Remixing</title>
+  <meta name="description" content="Learn how KarFM’s Android Drive Mode uses GPS speed for automatic volume and smooth music remixes, how to set it up, and what happens on flat tracks.">
+  <link rel="canonical" href="https://imranxwe2.github.io/KarFM/drive-mode.html">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="KarFM Drive Mode – Speed-Based Volume &amp; Music Remixing">
+  <meta property="og:description" content="A practical guide to GPS-linked music remixing and automatic volume on Android.">
+  <meta property="og:url" content="https://imranxwe2.github.io/KarFM/drive-mode.html">
+  <meta property="og:image" content="https://imranxwe2.github.io/KarFM/drive-scene.svg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "KarFM Drive Mode Guide",
+    "url": "https://imranxwe2.github.io/KarFM/drive-mode.html",
+    "description": "How KarFM uses GPS speed for automatic volume and local music remixing.",
+    "about": {"@type": "MobileApplication", "name": "KarFM", "url": "https://imranxwe2.github.io/KarFM/"}
+  }
+  </script>
+</head>
+<body>
+  <div class="shell">
+    <nav aria-label="Main navigation">
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="35" height="35"> KarFM</a>
+      <div class="nav-links"><a href="./#console">Drive console</a><a href="./">Home</a></div>
+    </nav>
+    <main class="guide">
+      <p class="eyebrow">KARFM / DRIVE MODE GUIDE</p>
+      <h1>Speed-linked music &amp; automatic volume</h1>
+      <p>KarFM is an Android car music player that uses phone GPS speed to adjust playback gain and remix analyzed local songs. Drive Mode is enabled by default in version 1.2. Android asks for precise location permission before GPS speed can be used.</p>
+      <h2>How does volume increase with speed?</h2>
+      <p>At 0 km/h the default gain is 85% of your chosen volume. At 100 km/h it reaches 90%, and at 120 km/h it reaches 100%. Gain stays capped at your chosen level above 120 km/h. The app cannot directly control an independent car amplifier. Set a comfortable maximum while parked.</p>
+      <h2>How does the speed-linked remix work?</h2>
+      <p>KarFM estimates tempo, beat timing and energy from each local track. At lower speeds it gently slows playback. As intensity increases it brings tempo toward normal, emphasizes highs and adds a quiet rhythmic accent. It can crossfade to estimated build and high-energy sections near the next estimated bar line.</p>
+      <p>When speed falls, intensity eases back. The intensity curve is editable in Drive Mode. Graph ticks mark 5 km/h intervals while the curve is continuous. A flat track keeps its original tempo and arrangement and receives only the volume curve. Unanalyzed tracks play normally until analysis completes.</p>
+      <h2>Set up Drive Mode on Android</h2>
+      <ol>
+        <li>Install the <a href="KarFM-1.2-debug.apk" download>KarFM 1.2 Android debug APK</a> and pair your phone with the car’s Bluetooth media input.</li>
+        <li>In Library, choose Add music folder. Android’s document picker grants read-only access to the selected folder and its subfolders when supported.</li>
+        <li>Allow precise location when prompted and turn on device location. Drive Mode uses GPS speed during playback. You can turn it off in the app.</li>
+        <li>Choose a song and set a comfortable maximum volume. Use Parked speed test to preview the curve while stationary.</li>
+      </ol>
+      <h2>What are the limits?</h2>
+      <p>Beat and section detection are estimates and assume 4/4 timing. A high-energy section may not be a musical drop. Bluetooth latency and device audio effects can affect timing. GPS can be unavailable in tunnels or indoors, and Android can defer background analysis. Cloud-backed folders may download files when read.</p>
+      <p><a href="./#console">Try the browser speed simulator →</a></p>
+    </main>
+    <footer><a href="./">KarFM home</a><a href="https://github.com/imranxwe2/KarFM">GitHub repository ↗</a></footer>
+  </div>
+</body>
+</html>

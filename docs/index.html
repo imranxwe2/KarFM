@@ -4,72 +4,75 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100b21">
-  <meta name="description" content="KarFM is a free Android car music player for local songs, Bluetooth audio, custom EQ and automatic volume based on driving speed. Download the APK.">
+  <meta name="description" content="KarFM is an Android car music player with speed-linked remixes and automatic volume that rises as you drive faster. Play local music over Bluetooth.">
   <link rel="canonical" href="https://imranxwe2.github.io/KarFM/">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
-  <meta property="og:title" content="KarFM – Android Car Music Player">
-  <meta property="og:description" content="Play local music over Bluetooth, customize your equalizer and adjust volume with driving speed.">
+  <meta property="og:title" content="KarFM – Speed-Linked Car Music Remixes for Android">
+  <meta property="og:description" content="Hear music evolve with driving speed. KarFM combines automatic speed-based volume, local song analysis and Bluetooth playback.">
   <meta property="og:url" content="https://imranxwe2.github.io/KarFM/">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://imranxwe2.github.io/KarFM/drive-scene.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="KarFM – Android Car Music Player">
-  <meta name="twitter:description" content="Local music, Bluetooth, EQ and speed-aware volume for Android.">
+  <meta name="twitter:title" content="KarFM – Speed-Linked Car Music Remixes for Android">
+  <meta name="twitter:description" content="An Android car music player with speed-linked remixing, automatic volume and Bluetooth playback.">
   <meta name="twitter:image" content="https://imranxwe2.github.io/KarFM/drive-scene.svg">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "MobileApplication",
     "name": "KarFM",
-    "description": "An Android car music player for local audio, Bluetooth playback, equalizer controls and speed-aware volume.",
+    "description": "An Android car music player with speed-linked remixing, automatic volume based on driving speed, local song analysis and Bluetooth playback.",
     "url": "https://imranxwe2.github.io/KarFM/",
     "operatingSystem": "Android 8.0 or later",
     "applicationCategory": "MusicApplication",
-    "softwareVersion": "1.1",
-    "downloadUrl": "https://imranxwe2.github.io/KarFM/KarFM-1.1-debug.apk",
+    "softwareVersion": "1.2",
+    "featureList": ["Speed-linked music remixing", "Automatic volume based on driving speed", "Local song analysis", "Bluetooth audio playback", "Music folder library", "Adjustable equalizer"],
+    "downloadUrl": "https://imranxwe2.github.io/KarFM/KarFM-1.2-debug.apk",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "author": { "@type": "Person", "name": "Imran", "url": "https://github.com/imranxwe2" }
   }
   </script>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
-  <title>KarFM – Android Car Music Player with Bluetooth &amp; Speed Volume</title>
+  <title>KarFM – Android Car Music Player with Speed Remix &amp; Auto Volume</title>
 </head>
 <body>
   <div class="shell">
     <nav aria-label="Main navigation">
       <a class="brand" href="#top"><img src="mark.svg" alt="" width="35" height="35"> KarFM</a>
-      <div class="nav-links"><a href="#console">Drive console</a><a href="https://github.com/imranxwe2/KarFM">GitHub ↗</a></div>
+      <div class="nav-links"><a href="#console">Drive console</a><a href="drive-mode.html">Drive Mode guide</a><a href="https://github.com/imranxwe2/KarFM">GitHub ↗</a></div>
     </nav>
-    <main id="top">
+  </div>
+  <main id="top">
+    <div class="shell">
       <section class="hero">
         <div class="intro">
           <p class="eyebrow"><span class="pulse"></span> ANDROID · DRIVE AUDIO</p>
           <h1>Kar<span>FM</span></h1>
-          <p class="lead">Your music, tuned to the road.</p>
-          <p class="sub">An Android car music player with Drive Mode, local music folders, Bluetooth audio and a continuous speed-linked remix.</p>
-          <a class="download" href="KarFM-1.1-debug.apk" download>↓ Download APK <b>1.1</b></a>
+          <h2 class="lead">Speed-linked remixes. Volume that follows the road.</h2>
+          <p class="sub">KarFM is an Android car music player that remixes local songs as driving speed changes and gently raises playback volume as you drive faster. Listen over Bluetooth with your own music library.</p>
+          <a class="download" href="KarFM-1.2-debug.apk" download>↓ Download APK <b>1.2</b></a>
           <p class="meta">Android 8.0+ · Offline playback · Debug build</p>
-          <a class="backup" href="https://github.com/imranxwe2/KarFM/raw/main/docs/KarFM-1.1-debug.apk">Download from GitHub ↗</a>
+          <a class="backup" href="https://github.com/imranxwe2/KarFM/raw/main/docs/KarFM-1.2-debug.apk">Download from GitHub ↗</a>
         </div>
         <figure class="scene">
           <img src="drive-scene.svg" alt="An angular sports coupe in front of a striped neon sunset and a perspective grid">
           <figcaption><span>NEON DRIVE</span><span>FM / 01</span></figcaption>
         </figure>
       </section>
-    </main>
-  </div>
+    </div>
   <section class="feature-band" aria-labelledby="features">
     <div class="shell">
       <p class="eyebrow">01 / THE PLAYER</p>
-      <h2 id="features">Built for the <em>drive.</em></h2>
+      <h2 id="features">How <em>Drive Mode</em> works.</h2>
       <div class="features">
         <article><span class="num">01</span><h3>Music folders</h3><p>Pick a folder and its subfolders with Android’s file picker. KarFM remembers access and rescans for changes.</p></article>
-        <article><span class="num">02</span><h3>Drive Mode remix</h3><p>Continuous GPS-linked intensity eases tempo and crossfades between estimated song sections, with light percussion and high-frequency emphasis.</p></article>
-        <article><span class="num">03</span><h3>Gentle speed volume</h3><p>Gain rises from 85% of your chosen level to 100% at 120 km/h. Edit the intensity curve or test it while parked.</p></article>
+        <article><span class="num">02</span><h3>Speed-linked music remix</h3><p>Drive Mode uses GPS speed to ease tempo, crossfade between estimated song sections and add light percussion. Intensity changes continuously as you accelerate or slow down.</p></article>
+        <article><span class="num">03</span><h3>Automatic volume as speed increases</h3><p>On by default with Drive Mode, playback gain rises from 85% of your chosen level to 90% at 100 km/h and 100% at 120 km/h. Allow precise location to use GPS speed.</p></article>
         <article><span class="num">04</span><h3>Bluetooth &amp; equalizer</h3><p>Adjust EQ bands in dB, save output profiles and use in-app gain when car volume sync is limited.</p></article>
         <article><span class="num">05</span><h3>Local song analysis</h3><p>Background analysis estimates tempo, energy and sections. Progress and cached presets appear in the library. Flat tracks keep their original arrangement.</p></article>
       </div>
+      <p class="guide-link"><a href="drive-mode.html">Read the Drive Mode setup and speed-remix guide →</a></p>
     </div>
   </section>
   <section id="console" class="shell console-section">
@@ -93,6 +96,8 @@
   </section>
   <section class="shell faq">
     <p class="eyebrow">03 / SETUP</p><h2>Before you <em>drive.</em></h2>
+    <details open><summary>Is automatic speed-based volume on by default?</summary><p>Yes. Drive Mode and its automatic volume curve are enabled by default in KarFM 1.2. Allow precise location for GPS speed while playing. You can turn Drive Mode off at any time. The car’s physical amplifier remains independently controlled.</p></details>
+    <details><summary>Does KarFM remix music as I drive faster?</summary><p>For analyzed tracks with changing energy, Drive Mode smoothly adjusts tempo and intensity, crossfades between estimated sections and adds a quiet rhythmic accent. Flat tracks keep their arrangement and tempo. Beat detection and Bluetooth timing are approximate.</p></details>
     <details open><summary>How do I install KarFM?</summary><p>Download the APK on your Android phone and follow the system installation prompt. Android may ask you to allow installs from your browser or file manager. Keep Play Protect enabled and review any warnings. This is a debug build for testing.</p></details>
     <details><summary>How does Bluetooth volume work?</summary><p>Pair your phone with the car and select Bluetooth media input. If phone and car volume do not sync, try In-app gain mode in Sound. It adjusts KarFM’s playback level up to the source level. Set a comfortable car volume while parked.</p></details>
     <details><summary>Does it need Google Maps?</summary><p>No. KarFM reads speed from the phone’s GPS when automatic volume is enabled. Grant precise location permission and enable device location. GPS loss returns the volume to its base level.</p></details>
@@ -101,7 +106,8 @@
     <details><summary>What if my car lacks Bluetooth media?</summary><p>A compatible Bluetooth-to-AUX receiver can provide a media input for a car with an AUX port. KarFM cannot control an independent car amplifier directly.</p></details>
     <details><summary>What happens when audio disconnects?</summary><p>KarFM can pause when Android reports a disconnect or a previously detected Bluetooth route is lost. Test this with your car while parked.</p></details>
   </section>
-  <footer class="shell"><span>KarFM · Made by <a href="https://github.com/imranxwe2">Imran</a></span><a href="https://github.com/imranxwe2/KarFM/issues">Report an issue ↗</a><a href="KarFM-1.1-debug.apk" download>Download APK ↓</a></footer>
+  </main>
+  <footer class="shell"><span>KarFM · Made by <a href="https://github.com/imranxwe2">Imran</a></span><a href="https://github.com/imranxwe2/KarFM/issues">Report an issue ↗</a><a href="KarFM-1.2-debug.apk" download>Download APK ↓</a></footer>
   <script src="console.js" defer></script>
 </body>
 </html>

@@ -79,6 +79,15 @@ public class MainActivity extends Activity {
             pendingTrees.clear();
             if (pendingAutomatic) { service.setAutomatic(true); pendingAutomatic = false; }
             rebuildList(); sync();
+            if(service.needsDriveConsent()) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Automatic speed volume")
+                    .setMessage("Drive Mode is on by default. Allow precise location so KarFM can read driving speed for remixing and automatic volume while playing. You can turn it off anytime.")
+                    .setCancelable(false)
+                    .setNegativeButton("Turn off",(d,w) -> { if(service!=null) { service.setDriveMode(false); sync(); } })
+                    .setPositiveButton("Continue",(d,w) -> requestPermissions(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},DRIVE_LOCATION))
+                    .show();
+            }
         }
         public void onServiceDisconnected(ComponentName n) { service = null; bound = false; }
     };
@@ -243,8 +252,9 @@ public class MainActivity extends Activity {
             });
         }
         LinearLayout drive = card("PLAYER");
-        automatic = new Switch(this); neonSwitch(automatic); automatic.setText(R.string.automatic_volume); automatic.setTextColor(TEXT);
+        automatic = new Switch(this); neonSwitch(automatic); automatic.setText("Legacy volume boost"); automatic.setTextColor(TEXT);
         automatic.setTextSize(20); drive.addView(automatic);
+        drive.addView(label("Drive Mode handles automatic speed volume by default. Enabling legacy boost turns Drive Mode off.",13,MUTED));
         automatic.setOnCheckedChangeListener((v, checked) -> {
             if (updating || service == null) return;
             if (checked && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -297,7 +307,7 @@ public class MainActivity extends Activity {
         reset.setOnClickListener(v -> { if (service != null) { service.setCurve(VolumeCurve.DEFAULTS); sync(); } });
         LinearLayout mode=card("DRIVE MODE");
         mode.addView(label("●  DRIVE MODE",12,PINK));
-        driveSwitch=new Switch(this); neonSwitch(driveSwitch); driveSwitch.setText("Speed-linked remix");
+        driveSwitch=new Switch(this); neonSwitch(driveSwitch); driveSwitch.setText("Speed remix & automatic volume");
         driveSwitch.setTextColor(TEXT); driveSwitch.setTextSize(20); mode.addView(driveSwitch);
         driveSwitch.setOnCheckedChangeListener((v,checked) -> {
             if(updating || service==null) return;
@@ -562,7 +572,10 @@ public class MainActivity extends Activity {
         if(code==DRIVE_LOCATION) {
             if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED && service!=null)
                 service.setDriveMode(true);
-            else toast("Precise location is needed for Drive Mode.");
+            else {
+                if(service!=null) service.setDriveMode(false);
+                toast("Precise location is needed for Drive Mode.");
+            }
             if(service!=null) sync();
         } else if (code == LOCATION) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
