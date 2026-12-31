@@ -1,12 +1,12 @@
 # KarFM
 
-**[Visit the KarFM landing page](https://imranxwe2.github.io/KarFM/)** · **[Download Android APK](https://imranxwe2.github.io/KarFM/KarFM-1.0-debug.apk)**
+**[Visit the KarFM landing page](https://imranxwe2.github.io/KarFM/)** · **[Download Android APK 1.1](https://imranxwe2.github.io/KarFM/KarFM-1.1-debug.apk)**
 
-The downloadable APK is a debug build for testing. The web page includes an interactive speed-volume simulation.
+The downloadable APK is a debug build for testing. The web page includes an interactive speed, intensity and gain simulation.
 
 An Android local music player with Bluetooth media playback and optional GPS-based volume adjustment.
 
-The neon interface separates **Drive**, **Sound** and **Library**. Drive contains playback and the speed curve, Sound contains the equalizer and Bluetooth options, and Library manages local files.
+The neon interface separates **Player**, **Drive Mode**, **Sound** and **Library**. Drive Mode adds a continuous, speed-linked remix and a parked test console.
 
 See [RESEARCH.md](RESEARCH.md) for comparable products, reliability behavior and a device test checklist.
 
@@ -29,11 +29,25 @@ The static landing page lives in `docs/`. Open `docs/index.html` locally or serv
 ## Use
 
 1. Pair the phone with the car using the phone’s Bluetooth settings and select the car’s Bluetooth media input.
-2. Open KarFM and select **Add audio files**. Choose downloaded audio from the device’s file picker.
+2. Open **Library → Add music folder** and select a folder in Android’s document picker. Subfolders are included. You can still use **Add audio files** for individual tracks.
 3. Select a track and set the base volume. Playback continues in the background and supports media controls.
-4. Turn on **Automatic volume** and grant precise location permission. GPS speed is used while music plays. Device location must be enabled.
-5. Drag the graph points or use the point sliders. Each point specifies extra volume as a percentage of the phone’s full media-volume range at the indicated speed in km/h. Values between points are interpolated. Points remain nondecreasing.
-6. Turn automatic volume off to restore the base volume. A base volume of zero remains muted.
+4. Open **Drive Mode**, enable **Speed-linked remix**, and grant precise location permission. Device location must be enabled. The older **Automatic volume** control in Player is mutually exclusive with Drive Mode.
+5. Drag the intensity graph points vertically. The grid marks every 5 km/h, while playback uses a continuous curve. Enable **Parked speed test** to simulate speed while stationary. Leaving the screen ends the simulation.
+6. Folder tracks play normally until analysis completes. The Library shows each track’s estimated tempo, energy bands, pitch estimates and selected sections, or its flat status.
+
+## Drive Mode behavior
+
+The default curve eases from calm playback through the build to the high-energy section near 100 km/h. Intensity and volume stop rising at 120 km/h. The player’s gain moves from 85% of the chosen level at 0 km/h to 90% at 100 and 100% at 120. Changes are eased, with a dwell and a dead band around section changes. A flat track keeps its original tempo and arrangement and receives only the volume curve. Missing GPS or unfinished analysis falls back to normal playback.
+
+Analysis decodes audio locally and estimates tempo from onsets, low/mid/high energy and pitch proxies, and four-bar section energy. It selects a calmer region, a rising region and a high-energy region. Section changes use a second player and a crossfade at the next estimated bar boundary. Existing high frequencies are gently emphasized and a quiet, synthesized noise accent follows the estimated beat. No song files are included in the app.
+
+These are signal-based estimates. The analyzer assumes 4/4 and estimates beat phase without identifying a reliable musical downbeat. A selected high-energy section may not be a genuine beat drop. Android playback, audio effects and Bluetooth latency vary by device, so exact beat alignment and inaudible transitions require listening tests on the target phone and car. The percussion is generated separately and may drift on some routes. Use the test slider only while parked.
+
+## Folder access and background work
+
+KarFM uses Android’s Storage Access Framework with a persisted read-only tree grant. It never edits source files. It rescans on provider notifications, while the service is active, and through a periodic Android job. File size and modification time identify changes. If a provider omits those fields, KarFM hashes the file to detect changes. A failed scan retains the previous library snapshot until access returns.
+
+Android may restrict selection of storage roots, Downloads and other protected locations. Providers may revoke grants, omit change notifications, or require network access to open cloud files. Reading a cloud-backed file may download it. Android can defer or stop background jobs, and force-stopping the app prevents jobs until it is opened again. Completed analysis is cached and unfinished tracks can be processed on a later run. Remove and re-add a folder if its permission is revoked.
 
 ## How it works
 

@@ -1,54 +1,54 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const speeds = [0, 30, 60, 90, 120];
-  const boosts = [0, 5, 12, 20, 28];
-  const ceiling = 85;
-  const svg = $("plot");
-  const ns = "http://www.w3.org/2000/svg";
+  const speeds = [0, 25, 55, 100, 120], points = [0, 20, 50, 95, 100];
+  const intensity = s => {
+    for (let i = 1; i < speeds.length; i++) {
+      if (s <= speeds[i]) return points[i-1] + (points[i]-points[i-1]) *
+        (s-speeds[i-1])/(speeds[i]-speeds[i-1]);
+    }
+    return 100;
+  };
+  const gain = s => s <= 100 ? 85 + .05*s : 90 + .5*(Math.min(120,s)-100);
+  const svg = $("plot"), ns = "http://www.w3.org/2000/svg";
   const el = (tag, attrs, text) => {
     const node = document.createElementNS(ns, tag);
-    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    Object.entries(attrs).forEach(([k,v]) => node.setAttribute(k,v));
     if (text !== undefined) node.textContent = text;
     svg.appendChild(node);
-    return node;
   };
-  const boostAt = speed => {
-    for (let i = 1; i < speeds.length; i++) {
-      if (speed <= speeds[i]) return boosts[i-1] + (boosts[i] - boosts[i-1]) * (speed - speeds[i-1]) / 30;
-    }
-    return boosts[4];
-  };
-  const output = (speed, base, automatic) => base === 0 ? 0 :
-    Math.min(Math.max(base, ceiling), base + (automatic ? Math.round(boostAt(speed)) : 0));
-  const x = speed => 42 + speed / 120 * 535;
-  const y = value => 174 - value / 100 * 152;
-  const draw = () => {
-    const speed = Number($("speed").value), base = Number($("base").value), auto = $("auto").checked;
-    const current = output(speed, base, auto);
-    $("speedRead").textContent = speed;
-    $("speedLabel").textContent = speed + " km/h";
-    $("baseLabel").textContent = base + "%";
-    $("outputRead").textContent = current;
-    $("boostRead").textContent = "+" + (auto ? Math.round(boostAt(speed)) : 0) + "% speed boost · ceiling " + ceiling + "%";
+  const x = s => 42 + s/120*535, y = v => 174-v/100*152;
+  function draw() {
+    const s = Number($("speed").value), base = Number($("base").value), on = $("auto").checked;
+    const g = on ? gain(s) : 100, v = on ? intensity(s) : 0;
+    $("speedRead").textContent = s;
+    $("speedLabel").textContent = s+" km/h";
+    $("baseLabel").textContent = base+"%";
+    $("outputRead").textContent = Math.round(base*g/100);
+    $("intensityRead").textContent = Math.round(v);
+    $("boostRead").textContent = "Relative gain "+Math.round(g)+"% · intensity "+Math.round(v)+"% · capped at 120 km/h";
     svg.replaceChildren();
-    for (let v = 0; v <= 100; v += 25) {
-      el("line", {x1:42,y1:y(v),x2:577,y2:y(v),stroke:"#49305d","stroke-width":1});
-      el("text", {x:35,y:y(v)+4,fill:"#c4b3d8","font-size":11,"text-anchor":"end"}, v + "%");
+    for (let n=0;n<=100;n+=25) {
+      el("line",{x1:42,y1:y(n),x2:577,y2:y(n),stroke:"#49305d"});
+      el("text",{x:35,y:y(n)+4,fill:"#c4b3d8","font-size":11,"text-anchor":"end"},n+"%");
     }
-    speeds.forEach(s => {
-      el("line", {x1:x(s),y1:22,x2:x(s),y2:174,stroke:"#352348","stroke-width":1});
-      el("text", {x:x(s),y:194,fill:"#c4b3d8","font-size":11,"text-anchor":"middle"}, s);
+    for (let n=0;n<=120;n+=5) {
+      el("line",{x1:x(n),y1:22,x2:x(n),y2:174,stroke:"#352348"});
+      if(n%30===0) el("text",{x:x(n),y:194,fill:"#c4b3d8","font-size":11,"text-anchor":"middle"},n);
+    }
+    const plot = (fn,color) => el("polyline", {
+      points:Array.from({length:121},(_,n)=>x(n)+","+y(fn(n))).join(" "),
+      fill:"none",stroke:color,"stroke-width":3,"stroke-linejoin":"round"
     });
-    const pts = speeds.map(s => x(s) + "," + y(output(s, base, auto)));
-    el("polygon", {points:pts.join(" ") + " 577,174 42,174",fill:"#ff4fa3","fill-opacity":.15});
-    el("polyline", {points:pts.join(" "),fill:"none",stroke:"#45f3e5","stroke-width":3,"stroke-linejoin":"round"});
-    el("line", {x1:x(speed),y1:y(current),x2:x(speed),y2:174,stroke:"#ff4fa3","stroke-dasharray":"4 4"});
-    el("circle", {cx:x(speed),cy:y(current),r:6,fill:"#ff4fa3",stroke:"#fff1ff","stroke-width":2});
-  };
-  ["speed","base","auto"].forEach(id => $(id).addEventListener("input", draw));
-  $("reset").addEventListener("click", () => {
-    $("speed").value = 60; $("base").value = 50; $("auto").checked = true; draw();
+    plot(n=>on ? intensity(n) : 0,"#45f3e5");
+    plot(n=>on ? gain(n) : 100,"#ff4fa3");
+    el("line",{x1:x(s),y1:22,x2:x(s),y2:174,stroke:"#fff1ff","stroke-dasharray":"4 4"});
+    el("circle",{cx:x(s),cy:y(v),r:5,fill:"#45f3e5"});
+    el("circle",{cx:x(s),cy:y(g),r:5,fill:"#ff4fa3"});
+  }
+  ["speed","base","auto"].forEach(id=>$(id).addEventListener("input",draw));
+  $("reset").addEventListener("click",()=>{
+    $("speed").value=60; $("base").value=50; $("auto").checked=true; draw();
   });
   draw();
 })();

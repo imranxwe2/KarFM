@@ -16,6 +16,7 @@ import android.media.session.*;
 import android.net.Uri;
 import android.os.*;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 
 public class PlayerService extends Service implements LocationListener {
     public class LocalBinder extends Binder { PlayerService service() { return PlayerService.this; } }
@@ -31,6 +32,42 @@ public class PlayerService extends Service implements LocationListener {
     private Equalizer eq;
     private SharedPreferences prefs;
     private final ArrayList<Uri> tracks = new ArrayList<>();
+    private final LinkedHashSet<Uri> manualTracks = new LinkedHashSet<>();
+    private FolderLibrary folders;
+    private final FolderLibrary.Listener folderListener=() -> handler.post(this::refreshFolderTracks);
+    private boolean driveMode;
+    private double driveSpeed = -1, testSpeed = -1, intensity, driveGain = 1, texture;
+    private int[] drivePoints = DriveCurve.DEFAULT.clone();
+    private MediaPlayer incoming;
+    private Equalizer incomingEq;
+    private boolean incomingReady, fading;
+    private long lastDriveTick, fadeStart, zoneSince, lastRateUpdate;
+    private int appliedZone = -1, candidateZone = -1, incomingZone = -1;
+    private float appliedRate = 1f, fade;
+    private final Percussion percussion=new Percussion();
+    private boolean accentScheduled;
+    private double accentTime;
+    private final Runnable accent=new Runnable() {
+        public void run() {
+            accentScheduled=false;
+            TrackAnalysis a=currentAnalysis();
+            if(!playing || player==null || !driveMode || driveSpeed()<0 || a==null || a.flat || intensity<=.20) return;
+            try {
+                double pos=player.getCurrentPosition()/1000.0;
+                if(Math.abs(pos-accentTime)<.085) {
+                    float amount=(float)(Math.min(1,(intensity-.20)/.30)*.035*driveGain*texture);
+                    if(gainMode) amount*=gainOut/100f;
+                    percussion.hit(amount);
+                }
+            } catch(RuntimeException ignored) {}
+        }
+    };
+    private final Runnable driveTick = new Runnable() {
+        @Override public void run() {
+            updateDriveAudio();
+            handler.postDelayed(this, 50);
+        }
+    };
     private int index = -1, base, lastApplied = -1;
     private boolean gainMode, eqEnabled, systemBoostOwned;
     private int gainBase, gainOut, eqMin, eqMax;
@@ -62,8 +99,9 @@ public class PlayerService extends Service implements LocationListener {
             resumeOnFocus = false;
             if (prepared && player != null) {
                 playing = true;
-                if (auto && !startLocation()) {
+                if ((auto || (driveMode && testSpeed<0)) && !startLocation()) {
                     auto = false; prefs.edit().putBoolean("auto", false).apply();
+                    driveMode=false;
                 }
                 try { showForeground(); player.start(); }
                 catch (RuntimeException ex) { error = "Could not resume background playback."; pauseInternal(); }
@@ -121,6 +159,8 @@ public class PlayerService extends Service implements LocationListener {
         for (int i = 0; i < points.length; i++) points[i] = prefs.getInt("point" + i, VolumeCurve.DEFAULTS[i]);
         String saved = prefs.getString("tracks", "");
         if (!saved.isEmpty()) for (String s : saved.split("\\n")) if (!s.isEmpty()) tracks.add(Uri.parse(s));
+        driveMode = prefs.getBoolean("driveMode", false);
+        for (int i=0;i<5;i++) drivePoints[i]=prefs.getInt("drivePoint"+i,DriveCurve.DEFAULT[i]);
         resumeIndex = prefs.getInt("resumeIndex", -1);
         resumePosition = prefs.getInt("resumePosition", 0);
         if (resumeIndex >= 0 && resumeIndex < tracks.size()) index = resumeIndex;
@@ -135,6 +175,7 @@ public class PlayerService extends Service implements LocationListener {
             public void onSeekTo(long pos) {
                 if (prepared && player != null) {
                     try {
+                        discardIncoming(); cancelAccent(); lastBar=Long.MIN_VALUE;
                         int duration = player.getDuration();
                         if (duration > 0) player.seekTo((int)Math.max(0, Math.min(pos, duration)));
                     } catch (IllegalStateException ignored) {}
@@ -144,7 +185,16 @@ public class PlayerService extends Service implements LocationListener {
         session.setActive(false);
         getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel("playback", "Music playback", NotificationManager.IMPORTANCE_LOW));
+        folders = FolderLibrary.acquire(this, handler, folderListener);
+        String manual=prefs.getString("manualTracks", null);
+        if (manual == null) {
+            manualTracks.addAll(tracks); manualTracks.removeAll(folders.files());
+            saveManual();
+        } else for (String s:manual.split("\\n")) if (!s.isEmpty()) manualTracks.add(Uri.parse(s));
+        refreshFolderTracks();
         handler.post(tick);
+        handler.post(driveTick);
+        handler.postDelayed(folderRefresh,60000);
     }
     @Override public IBinder onBind(Intent intent) { return binder; }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -254,11 +304,64 @@ public class PlayerService extends Service implements LocationListener {
         if (auto && speed >= 0) applyOffset(VolumeCurve.boost(smoothSpeed, points));
     }
     public void addTracks(ArrayList<Uri> added) {
+        manualTracks.addAll(added); saveManual();
         for (Uri uri : added) if (!tracks.contains(uri)) tracks.add(uri);
         saveTracks();
     }
+    private void saveManual() {
+        StringBuilder b=new StringBuilder();
+        for(Uri u:manualTracks) b.append(u).append('\n');
+        prefs.edit().putString("manualTracks",b.toString()).apply();
+    }
+    private void refreshFolderTracks() {
+        if(folders==null) return;
+        LinkedHashSet<Uri> merged=new LinkedHashSet<>(manualTracks); merged.addAll(folders.files());
+        if(tracks.equals(new ArrayList<>(merged))) return;
+        Uri current=index>=0 && index<tracks.size() ? tracks.get(index) : null;
+        if(current!=null && !merged.contains(current)) { stopPlayback(); current=null; }
+        tracks.clear(); tracks.addAll(merged);
+        index=current==null ? -1 : tracks.indexOf(current);
+        resumeIndex=index; resumePosition=0;
+        saveTracks();
+    }
+    public FolderLibrary folders() { return folders; }
+    public boolean driveMode() { return driveMode; }
+    public int[] drivePoints() { return drivePoints.clone(); }
+    public void setDrivePoints(int[] p) {
+        drivePoints=p.clone(); SharedPreferences.Editor e=prefs.edit();
+        for(int i=0;i<5;i++) e.putInt("drivePoint"+i,p[i]); e.apply();
+    }
+    public double driveIntensity() { return intensity; }
+    public double driveSpeed() { return testSpeed>=0 ? testSpeed : driveSpeed; }
+    public double testSpeed() { return testSpeed; }
+    public void setTestSpeed(double v) {
+        testSpeed= v<0 ? -1 : DriveCurve.clamp(v,0,120);
+        if(testSpeed>=0 && !auto) stopLocation();
+        else if(testSpeed<0 && driveMode && playing && !auto) {
+            if(!startLocation()) setDriveMode(false);
+        }
+    }
+    private final Runnable folderRefresh=new Runnable() {
+        public void run() {
+            if(folders!=null && !folders.roots().isEmpty()) folders.refresh();
+            handler.postDelayed(this,60000);
+        }
+    };
+    public boolean setDriveMode(boolean enabled) {
+        if(enabled && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED && testSpeed<0)
+            return false;
+        if(enabled && auto) setAutomatic(false);
+        driveMode=enabled;
+        if(enabled && playing && testSpeed<0 && !startLocation()) { driveMode=false; return false; }
+        if(!enabled) { testSpeed=-1; intensity=0; if(!auto) stopLocation(); resetDriveAudio(); }
+        prefs.edit().putBoolean("driveMode",driveMode).apply();
+        if(foreground) try { showForeground(); } catch(RuntimeException ex) { error="Location service unavailable."; }
+        return true;
+    }
     public void clearTracks() {
         stopPlayback(); tracks.clear(); index = resumeIndex = -1; resumePosition = 0;
+        manualTracks.clear(); saveManual();
+        for(Uri root:folders.roots()) folders.remove(root);
         prefs.edit().remove("resumeIndex").remove("resumePosition").apply(); saveTracks();
     }
     private void saveTracks() {
@@ -293,12 +396,175 @@ public class PlayerService extends Service implements LocationListener {
     }
     private void applyPlayerVolume() {
         if (player == null) return;
-        // Leave some headroom for positive EQ gain.
-        int peak = 0;
+        float scalar=playerScalar() * (fading ? 1f-fade : 1f);
+        try { player.setVolume(scalar, scalar); } catch (IllegalStateException ignored) {}
+        if(incoming!=null && incomingReady) {
+            float other=playerScalar()*(fading ? fade : 0f);
+            try { incoming.setVolume(other,other); } catch(RuntimeException ignored) {}
+        }
+    }
+    private float playerScalar() {
+        // Reserve headroom for the largest positive EQ band.
+        double peak = 0;
         if (eqEnabled && eq != null) for (int db : eqDb) peak = Math.max(peak, db);
+        if(driveMode && intensity>0 && currentAnalysis()!=null && !currentAnalysis().flat)
+            peak+=highBoost();
         float scalar = (float)Math.pow(10, -peak / 20.0);
         if (gainMode) scalar *= gainOut / 100f;
-        try { player.setVolume(scalar, scalar); } catch (IllegalStateException ignored) {}
+        return scalar*(float)driveGain;
+    }
+    private TrackAnalysis currentAnalysis() {
+        return folders==null || index<0 || index>=tracks.size() ? null : folders.result(tracks.get(index));
+    }
+    private double highBoost() { return Math.max(0,intensity-.20)*5*texture; }
+    private void driveEq(Equalizer effect) {
+        if(effect==null) return;
+        boolean enhanced=driveMode && currentAnalysis()!=null && !currentAnalysis().flat && intensity>.20;
+        try {
+            int count=effect.getNumberOfBands();
+            short[] range=effect.getBandLevelRange();
+            for(short i=0;i<count;i++) {
+                int hz=effect.getCenterFreq(i)/1000;
+                double db=eqEnabled && i<eqDb.length ? eqDb[i] : 0;
+                // Emphasize existing high-frequency transients without removing bass or mids.
+                if(enhanced && hz>=2500) db+=highBoost();
+                int mb=Math.max(range[0],Math.min(range[1],(int)Math.round(db*100)));
+                effect.setBandLevel(i,(short)mb);
+            }
+            effect.setEnabled(eqEnabled || enhanced);
+        } catch(RuntimeException ignored) {}
+    }
+    private void updateDriveAudio() {
+        if(!driveMode) { lastDriveTick=0; return; }
+        long now=SystemClock.elapsedRealtime();
+        double dt=lastDriveTick==0 ? .05 : Math.min(.15,Math.max(.01,(now-lastDriveTick)/1000.0));
+        lastDriveTick=now;
+        if(driveMode && testSpeed<0 && now-lastFix>10000) driveSpeed=-1;
+        double s=driveSpeed();
+        double target=driveMode && s>=0 ? DriveCurve.intensity(s,drivePoints) : 0;
+        intensity=DriveCurve.approach(intensity,target,dt*.16);
+        double gain=driveMode && s>=0 ? DriveCurve.volume(s) : 1;
+        driveGain=DriveCurve.approach(driveGain,gain,dt*.10);
+        TrackAnalysis available=currentAnalysis();
+        texture=DriveCurve.approach(texture,driveMode && s>=0 && available!=null && !available.flat ? 1 : 0,dt*.25);
+        if(!playing || !prepared || player==null) return;
+        TrackAnalysis a=currentAnalysis();
+        boolean remix=driveMode && s>=0 && a!=null && !a.flat;
+        if(now-lastRateUpdate>=100) {
+            boolean tonal=currentAnalysis()!=null && !currentAnalysis().flat;
+            float rate=tonal ? (float)(1-.06*(1-Math.min(1,intensity/.50))*texture) : 1f;
+            rate=(float)DriveCurve.approach(appliedRate,rate,.0015);
+            if(Math.abs(rate-appliedRate)>.0001f) {
+                try {
+                    player.setPlaybackParams(player.getPlaybackParams().setSpeed(rate).setPitch(1f));
+                    appliedRate=rate;
+                } catch(RuntimeException ignored) {}
+            }
+            driveEq(eq); driveEq(incomingEq); lastRateUpdate=now;
+        }
+        if(!remix) {
+            cancelAccent();
+            if(!fading) discardIncoming();
+            appliedZone=candidateZone=-1;
+        } else if(!fading) {
+            int zone=DriveCurve.zone(intensity);
+            // A small dead band and dwell prevent changes around a boundary.
+            if(appliedZone>=0 && zone!=appliedZone) {
+                double[] bounds={.20,.50,.95};
+                if(zone<appliedZone && appliedZone>0 && intensity>bounds[appliedZone-1]-.025) zone=appliedZone;
+            }
+            if(zone!=candidateZone) { candidateZone=zone; zoneSince=now; }
+            if(appliedZone<0) { appliedZone=0; }
+            if(zone!=appliedZone && now-zoneSince>=1800) {
+                double dest=zone==0 ? a.calm : zone==2 ? a.build : zone==3 ? a.drop : -1;
+                try {
+                    double pos=player.getCurrentPosition()/1000.0;
+                    if(dest<0 || Math.abs(dest-pos)<a.bar()*1.5 || dest>=a.duration-2) {
+                        discardIncoming(); appliedZone=zone;
+                    } else {
+                        if(incoming==null || incomingZone!=zone) prepareIncoming(dest,zone);
+                        if(incomingReady) {
+                            double bars=(pos-a.beatOffset)/a.bar();
+                            long bar=(long)Math.floor(bars);
+                            if(lastBar!=Long.MIN_VALUE && bar!=lastBar) {
+                                incoming.setVolume(0,0);
+                                incoming.start();
+                                try { incoming.setPlaybackParams(incoming.getPlaybackParams().setSpeed(appliedRate).setPitch(1f)); }
+                                catch(RuntimeException ignored) {}
+                                fading=true; fadeStart=now; fade=0; appliedZone=zone;
+                            }
+                        }
+                    }
+                } catch(RuntimeException ex) { discardIncoming(); appliedZone=zone; }
+            } else if(incoming!=null) discardIncoming();
+        }
+        if(remix && intensity>.20 && !accentScheduled) {
+            try {
+                double pos=player.getCurrentPosition()/1000.0, half=30/a.bpm;
+                accentTime=a.beatOffset+(Math.floor((pos-a.beatOffset)/half)+1)*half;
+                long delay=Math.max(1,Math.round((accentTime-pos)*1000/Math.max(.5,appliedRate)));
+                accentScheduled=true; handler.postDelayed(accent,delay);
+            } catch(RuntimeException ignored) {}
+        }
+        try {
+            if(remix && a!=null) lastBar=(long)Math.floor((player.getCurrentPosition()/1000.0-a.beatOffset)/a.bar());
+        } catch(RuntimeException ignored) {}
+        if(fading) {
+            double duration=a==null ? 600 : Math.max(300,Math.min(1200,a.bar()*500));
+            fade=(float)Math.min(1,(now-fadeStart)/duration);
+            if(fade>=1) promoteIncoming();
+        }
+        applyPlayerVolume();
+    }
+    private long lastBar=Long.MIN_VALUE;
+    private void cancelAccent() {
+        handler.removeCallbacks(accent); accentScheduled=false;
+    }
+    private void prepareIncoming(double dest,int zone) {
+        discardIncoming(); incomingZone=zone;
+        try {
+            MediaPlayer p=new MediaPlayer(); incoming=p;
+            p.setAudioAttributes(MUSIC); p.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+            p.setDataSource(this,tracks.get(index)); p.setVolume(0,0);
+            p.setOnPreparedListener(m -> {
+                if(m!=incoming) return;
+                try {
+                    incomingEq=new Equalizer(0,m.getAudioSessionId()); driveEq(incomingEq);
+                } catch(RuntimeException ignored) {}
+                try { m.seekTo((long)(dest*1000),MediaPlayer.SEEK_CLOSEST); }
+                catch(RuntimeException ex) { discardIncoming(); }
+            });
+            p.setOnSeekCompleteListener(m -> { if(m==incoming) incomingReady=true; });
+            p.setOnErrorListener((m,w,e) -> { if(m==incoming) discardIncoming(); return true; });
+            p.prepareAsync();
+        } catch(Exception ex) { discardIncoming(); }
+    }
+    private void discardIncoming() {
+        if(incomingEq!=null) { try { incomingEq.release(); } catch(RuntimeException ignored) {} incomingEq=null; }
+        if(incoming!=null) { try { incoming.release(); } catch(RuntimeException ignored) {} incoming=null; }
+        incomingReady=fading=false; incomingZone=-1; fade=0;
+    }
+    private void promoteIncoming() {
+        if(incoming==null) { fading=false; return; }
+        MediaPlayer old=player;
+        if(eq!=null) try { eq.release(); } catch(RuntimeException ignored) {}
+        player=incoming; eq=incomingEq; incoming=null; incomingEq=null;
+        incomingReady=fading=false; incomingZone=-1; fade=0; lastBar=Long.MIN_VALUE;
+        if(old!=null) try { old.release(); } catch(RuntimeException ignored) {}
+        if(eq==null) attachEq();
+        MediaPlayer p=player;
+        p.setOnErrorListener((m,w,e) -> { failedTrack(m); return true; });
+        p.setOnCompletionListener(m -> completeTrack(m));
+        updateSession();
+    }
+    private void resetDriveAudio() {
+        cancelAccent(); discardIncoming(); appliedZone=candidateZone=-1; lastBar=Long.MIN_VALUE;
+        intensity=0; texture=0; driveGain=1; appliedRate=1f;
+        if(player!=null && prepared) {
+            try { if(playing) player.setPlaybackParams(player.getPlaybackParams().setSpeed(1f).setPitch(1f)); }
+            catch(RuntimeException ignored) {}
+            driveEq(eq); applyPlayerVolume();
+        }
     }
     private void attachEq() {
         releaseEq();
@@ -419,6 +685,7 @@ public class PlayerService extends Service implements LocationListener {
             return false;
         if (auto == enabled) return true;
         if (enabled) {
+            if(driveMode) setDriveMode(false);
             if (!gainMode) { base = volume(); lastApplied = base; systemBoostOwned = false; }
             auto = true;
             if (playing && !startLocation()) { auto = false; return false; }
@@ -454,7 +721,7 @@ public class PlayerService extends Service implements LocationListener {
             try { locations.removeUpdates(this); } catch (RuntimeException ignored) {}
             listening = false;
         }
-        speed = smoothSpeed = -1;
+        speed = smoothSpeed = driveSpeed = -1;
     }
     @Override public void onLocationChanged(Location location) {
         long age = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
@@ -467,8 +734,9 @@ public class PlayerService extends Service implements LocationListener {
         if (speed < 3) speed = 0;
         smoothSpeed = smoothSpeed < 0 ? speed : 0.35 * speed + 0.65 * smoothSpeed;
         lastFix = location.getElapsedRealtimeNanos() / 1000000L;
+        driveSpeed = smoothSpeed;
     }
-    @Override public void onProviderDisabled(String provider) { speed = smoothSpeed = -1; lastFix = 0; }
+    @Override public void onProviderDisabled(String provider) { speed = smoothSpeed = driveSpeed = -1; lastFix = 0; }
     @Override public void onProviderEnabled(String provider) {}
     @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
     public void select(int i) {
@@ -494,6 +762,7 @@ public class PlayerService extends Service implements LocationListener {
         });
     }
     private void releasePlayer() {
+        resetDriveAudio();
         releaseEq();
         if (player != null) { player.release(); player = null; }
         prepared = false; playing = false;
@@ -517,15 +786,7 @@ public class PlayerService extends Service implements LocationListener {
                 }
                 play();
             });
-            player.setOnCompletionListener(p -> {
-                if (p != player) return;
-                failedInRow = 0;
-                if (index + 1 < tracks.size()) next();
-                else {
-                    stopPlayback(); resumeIndex = -1; resumePosition = 0;
-                    prefs.edit().remove("resumeIndex").remove("resumePosition").apply();
-                }
-            });
+            player.setOnCompletionListener(this::completeTrack);
             player.setOnErrorListener((p, what, extra) -> {
                 failedTrack(p); return true;
             });
@@ -535,6 +796,16 @@ public class PlayerService extends Service implements LocationListener {
                 if (player == preparingPlayer && !prepared) failedTrack(preparingPlayer);
             }, 15000);
         } catch (Exception ex) { failedTrack(player); }
+    }
+    private void completeTrack(MediaPlayer p) {
+        if(p!=player) return;
+        if(fading && incoming!=null) { promoteIncoming(); applyPlayerVolume(); return; }
+        failedInRow=0;
+        if(index+1<tracks.size()) next();
+        else {
+            stopPlayback(); resumeIndex=-1; resumePosition=0;
+            prefs.edit().remove("resumeIndex").remove("resumePosition").apply();
+        }
     }
     public void play() {
         if (tracks.isEmpty()) { error = "Add audio files first."; return; }
@@ -551,7 +822,10 @@ public class PlayerService extends Service implements LocationListener {
         catch (RuntimeException ex) { error = "Audio focus unavailable."; return; }
         if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { error = "Audio focus unavailable."; return; }
         playing = true;
-        if (auto && !startLocation()) { auto = false; prefs.edit().putBoolean("auto", false).apply(); }
+        if ((auto || (driveMode && testSpeed<0)) && !startLocation()) {
+            auto = false; driveMode=false;
+            prefs.edit().putBoolean("auto", false).putBoolean("driveMode",false).apply();
+        }
         try {
             showForeground(); player.start();
             playbackStarted = SystemClock.elapsedRealtime(); updateSession();
@@ -561,6 +835,8 @@ public class PlayerService extends Service implements LocationListener {
     }
     private void pauseInternal() { pauseInternal(false); }
     private void pauseInternal(boolean keepForeground) {
+        cancelAccent();
+        discardIncoming();
         if (playing && player != null && prepared) {
             try {
                 resumeIndex = index; resumePosition = player.getCurrentPosition();
@@ -570,7 +846,8 @@ public class PlayerService extends Service implements LocationListener {
         if (prepared && player != null && playing) {
             try { player.pause(); } catch (IllegalStateException ignored) {}
         }
-        playing = false; stopLocation();
+        playing = false; stopLocation(); driveSpeed=-1;
+        applyPlayerVolume();
         if (auto) restoreBase();
         updateSession();
         if (foreground) {
@@ -615,7 +892,7 @@ public class PlayerService extends Service implements LocationListener {
             PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE |
             PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP |
             PlaybackState.ACTION_SEEK_TO).setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                pos, playing ? 1f : 0f).build());
+                pos, playing ? appliedRate : 0f).build());
         if (index >= 0 && index < tracks.size()) session.setMetadata(new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, MainActivity.title(this, tracks.get(index))).build());
     }
@@ -639,13 +916,15 @@ public class PlayerService extends Service implements LocationListener {
         Notification n = notification();
         if (Build.VERSION.SDK_INT >= 29) {
             int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
-            if (auto && listening) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+            if ((auto || driveMode) && listening) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
             startForeground(1, n, type);
         } else startForeground(1, n);
         foreground = true;
     }
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null); stopLocation(); unregisterReceiver(noisy);
+        if(folders!=null) folders.release(folderListener);
+        percussion.close();
         if (!gainMode && systemBoostOwned) restoreBase();
         getSystemService(NotificationManager.class).cancel(1);
         releasePlayer(); audio.abandonAudioFocusRequest(focusRequest); session.release(); super.onDestroy();

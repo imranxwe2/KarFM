@@ -24,11 +24,12 @@ import java.util.Objects;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int PICK = 10, LOCATION = 11;
+    private static final int PICK = 10, LOCATION = 11, TREE = 12, DRIVE_LOCATION = 13;
     private static final int BG = 0xff100b21, CARD = 0xff1c1435, TEXT = 0xfff8eaff,
         MUTED = 0xffc1acd7, ACCENT = 0xff45f3e5, PINK = 0xffff4fa3, PURPLE = 0xffa979ff;
     private PlayerService service;
     private final ArrayList<Uri> pendingTracks = new ArrayList<>();
+    private final ArrayList<Uri> pendingTrees = new ArrayList<>();
     private boolean pendingAutomatic;
     private boolean bound, binding, updating, draggingVolume;
     private LinearLayout root, list, pointRows;
@@ -47,9 +48,18 @@ public class MainActivity extends Activity {
     private final ArrayList<LinearLayout> panels = new ArrayList<>();
     private final ArrayList<View> panelGaps = new ArrayList<>();
     private final ArrayList<String> panelPages = new ArrayList<>();
-    private final Button[] tabs = new Button[3];
-    private final String[] pages = {"DRIVE", "SOUND", "LIBRARY"};
-    private String page = "DRIVE";
+    private final Button[] tabs = new Button[4];
+    private final String[] pages = {"PLAYER", "DRIVE MODE", "SOUND", "LIBRARY"};
+    private String page = "PLAYER";
+    private Switch driveSwitch, testSwitch;
+    private TextView driveRead, analysisStatus, folderStatus;
+    private DriveGraph driveGraph;
+    private SeekBar testBar;
+    private LinearLayout folderRows;
+    private boolean beforeTest;
+    private ArrayList<Uri> displayedTracks=new ArrayList<>();
+    private final ArrayList<TextView> trackDetails=new ArrayList<>();
+    private String displayedFolders="";
     private TextView route, eqStatus;
     private LinearLayout eqRows;
     private int[] shownBands = new int[0];
@@ -65,6 +75,8 @@ public class MainActivity extends Activity {
         public void onServiceConnected(ComponentName n, IBinder b) {
             service = ((PlayerService.LocalBinder)b).service(); bound = true;
             if (!pendingTracks.isEmpty()) { service.addTracks(pendingTracks); pendingTracks.clear(); }
+            for(Uri tree:pendingTrees) service.folders().add(tree);
+            pendingTrees.clear();
             if (pendingAutomatic) { service.setAutomatic(true); pendingAutomatic = false; }
             rebuildList(); sync();
         }
@@ -155,7 +167,7 @@ public class MainActivity extends Activity {
         }
         gap(root, 14);
         status = label("", 14, PINK); root.addView(status);
-        LinearLayout player = card("DRIVE");
+        LinearLayout player = card("PLAYER");
         player.addView(label("●  NOW PLAYING", 12, PINK)); gap(player, 8);
         now = label("Choose a track", 22, TEXT); player.addView(now); gap(player, 10);
         LinearLayout controls = row(); player.addView(controls);
@@ -230,7 +242,7 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        LinearLayout drive = card("DRIVE");
+        LinearLayout drive = card("PLAYER");
         automatic = new Switch(this); neonSwitch(automatic); automatic.setText(R.string.automatic_volume); automatic.setTextColor(TEXT);
         automatic.setTextSize(20); drive.addView(automatic);
         automatic.setOnCheckedChangeListener((v, checked) -> {
@@ -283,8 +295,56 @@ public class MainActivity extends Activity {
         }
         Button reset = button("Reset curve"); drive.addView(reset);
         reset.setOnClickListener(v -> { if (service != null) { service.setCurve(VolumeCurve.DEFAULTS); sync(); } });
+        LinearLayout mode=card("DRIVE MODE");
+        mode.addView(label("●  DRIVE MODE",12,PINK));
+        driveSwitch=new Switch(this); neonSwitch(driveSwitch); driveSwitch.setText("Speed-linked remix");
+        driveSwitch.setTextColor(TEXT); driveSwitch.setTextSize(20); mode.addView(driveSwitch);
+        driveSwitch.setOnCheckedChangeListener((v,checked) -> {
+            if(updating || service==null) return;
+            if(checked && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},DRIVE_LOCATION);
+                return;
+            }
+            if(!checked && service.testSpeed()>=0) endTest();
+            if(!service.setDriveMode(checked)) toast(service.error().isEmpty() ? "GPS unavailable." : service.error());
+            sync();
+        });
+        driveRead=label("Speed unavailable",16,ACCENT); mode.addView(driveRead);
+        analysisStatus=label("Add a music folder to analyze songs.",14,MUTED); mode.addView(analysisStatus);
+        gap(mode,10); mode.addView(label("Intensity / speed",18,TEXT));
+        mode.addView(label("Drag the points vertically. Grid marks are 5 km/h; playback changes continuously.",13,MUTED));
+        driveGraph=new DriveGraph(this); mode.addView(driveGraph,-1,dp(210));
+        driveGraph.listener(p -> { if(service!=null) service.setDrivePoints(p); });
+        Button resetDrive=button("Reset intensity curve"); mode.addView(resetDrive);
+        resetDrive.setOnClickListener(v -> { if(service!=null) { service.setDrivePoints(DriveCurve.DEFAULT); sync(); } });
+        testSwitch=new Switch(this); neonSwitch(testSwitch); testSwitch.setText("Parked speed test");
+        testSwitch.setTextColor(TEXT); mode.addView(testSwitch);
+        testBar=neonSeek(); testBar.setMax(120); testBar.setContentDescription("Simulated speed in kilometers per hour");
+        mode.addView(testBar);
+        testSwitch.setOnCheckedChangeListener((v,checked) -> {
+            if(updating || service==null) return;
+            if(checked) {
+                beforeTest=service.driveMode(); service.setTestSpeed(testBar.getProgress());
+                service.setDriveMode(true);
+            } else endTest();
+            sync();
+        });
+        testBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b,int p,boolean user) {
+                if(user && service!=null && service.testSpeed()>=0) service.setTestSpeed(p);
+            }
+            public void onStartTrackingTouch(SeekBar b) {}
+            public void onStopTrackingTouch(SeekBar b) {}
+        });
         LinearLayout library = card("LIBRARY"); library.addView(label("Local library", 20, TEXT));
         Button add = button("Add audio files"); library.addView(add); add.setOnClickListener(v -> pick());
+        Button addFolder=button("Add music folder"); library.addView(addFolder);
+        addFolder.setOnClickListener(v -> pickFolder());
+        library.addView(label("Includes subfolders. Read-only access is retained when the provider permits it. Cloud files may require a download.",13,MUTED));
+        folderStatus=label("",14,ACCENT); library.addView(folderStatus);
+        folderRows=column(); library.addView(folderRows);
+        Button retry=button("Retry failed analysis"); library.addView(retry);
+        retry.setOnClickListener(v -> { if(service!=null) service.folders().retry(); });
         list = column(); library.addView(list);
         Button clear = button("Clear library"); library.addView(clear);
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Remove all tracks from KarFM? Your files will remain on the device.")
@@ -298,7 +358,7 @@ public class MainActivity extends Activity {
                     rebuildList();
                 }
             }).show());
-        showPage(state == null ? "DRIVE" : state.getString("page", "DRIVE"));
+        showPage(state == null ? "PLAYER" : state.getString("page", "PLAYER"));
         binding = bindService(new Intent(this, PlayerService.class), connection, BIND_AUTO_CREATE);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -308,7 +368,13 @@ public class MainActivity extends Activity {
         super.onStart(); handler.post(refresh);
     }
     @Override protected void onStop() {
+        if(service!=null && service.testSpeed()>=0) endTest();
         handler.removeCallbacks(refresh); super.onStop();
+    }
+    private void endTest() {
+        if(service==null) return;
+        if(!beforeTest) service.setDriveMode(false);
+        else service.setTestSpeed(-1);
     }
     @Override protected void onDestroy() {
         if (binding) { unbindService(connection); binding = false; bound = false; service = null; }
@@ -334,6 +400,39 @@ public class MainActivity extends Activity {
             ? "Select a track to detect supported EQ bands."
             : "Adjust each band in dB. Positive gain uses automatic headroom.");
         ArrayList<Uri> tracks = service.tracks(); int i = service.index();
+        if(!tracks.equals(displayedTracks)) rebuildList();
+        for(int n=0;n<tracks.size() && n<trackDetails.size();n++) {
+            TrackAnalysis a=service.folders().result(tracks.get(n));
+            String detail=a==null ? "Normal playback · analysis pending or unavailable" :
+                a.flat ? String.format(Locale.US,"%.1f BPM · flat · volume only",a.bpm) :
+                String.format(Locale.US,"%.1f BPM · %.0f bars · L/M/H %.2f / %.2f / %.2f",
+                    a.bpm,a.duration/a.bar(),a.bands[0],a.bands[1],a.bands[2]);
+            if(a!=null && !a.flat) detail+=String.format(Locale.US,"\nPreset · build %.0fs / drop %.0fs · pitch estimates %.0f / %.0f / %.0f",
+                a.build,a.drop,a.notes[0],a.notes[1],a.notes[2]);
+            trackDetails.get(n).setText(detail);
+        }
+        FolderLibrary folders=service.folders();
+        if(folders!=null) {
+            folderStatus.setText(folders.status()); analysisStatus.setText(folders.status());
+            String key=folders.roots().toString();
+            if(!key.equals(displayedFolders)) {
+                displayedFolders=key; folderRows.removeAllViews();
+                for(Uri uri:folders.roots()) {
+                    Button remove=button("Remove folder · "+title(this,uri)); folderRows.addView(remove);
+                    remove.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setMessage("Remove this folder from KarFM? Original files stay untouched.")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w) -> service.folders().remove(uri)).show());
+                }
+            }
+        }
+        driveSwitch.setChecked(service.driveMode());
+        boolean testing=service.testSpeed()>=0;
+        testSwitch.setChecked(testing); testBar.setEnabled(testing);
+        if(testing && testBar.getProgress()!=(int)service.testSpeed()) testBar.setProgress((int)service.testSpeed());
+        double ds=service.driveSpeed();
+        driveRead.setText(ds<0 ? "GPS speed unavailable · normal playback" :
+            String.format(Locale.US,"%.0f km/h  ·  %.0f%% intensity%s",ds,service.driveIntensity()*100,testing ? " · TEST" : ""));
+        driveGraph.points(service.drivePoints()); driveGraph.speed(ds);
         Uri current = i >= 0 && i < tracks.size() ? tracks.get(i) : null;
         if (!Objects.equals(current, shownTrack)) {
             shownTrack = current; shownTitle = current == null ? "" : title(this, current);
@@ -406,14 +505,16 @@ public class MainActivity extends Activity {
             .setPositiveButton("Developer options", (d, w) -> openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)).show();
     }
     private void rebuildList() {
-        list.removeAllViews(); if (service == null) return;
+        list.removeAllViews(); trackDetails.clear(); if (service == null) return;
         ArrayList<Uri> tracks = service.tracks();
+        displayedTracks=new ArrayList<>(tracks);
         if (tracks.isEmpty()) { list.addView(label("Add music downloaded to this device.", 15, MUTED)); return; }
         for (int i = 0; i < tracks.size(); i++) {
             final int index = i;
             Button b = button((i + 1) + ".  " + title(this, tracks.get(i)));
             b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); b.setSingleLine(true);
             list.addView(b, -1, -2); b.setOnClickListener(v -> { if (service != null) service.select(index); });
+            TextView detail=label("",12,MUTED); list.addView(detail); trackDetails.add(detail);
         }
     }
     private void pick() {
@@ -423,8 +524,23 @@ public class MainActivity extends Activity {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try { startActivityForResult(intent, PICK); } catch (ActivityNotFoundException e) { toast("No file picker available."); }
     }
+    private void pickFolder() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION |
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try { startActivityForResult(intent,TREE); } catch(ActivityNotFoundException ex) { toast("No folder picker available."); }
+    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==TREE && result==RESULT_OK && data!=null && data.getData()!=null) {
+            Uri tree=data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if(service!=null) service.folders().add(tree);
+                else pendingTrees.add(tree);
+            } catch(RuntimeException ex) { toast("This provider cannot retain folder access. Choose another folder."); }
+            return;
+        }
         if (request != PICK || result != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) {
@@ -443,7 +559,12 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code == LOCATION) {
+        if(code==DRIVE_LOCATION) {
+            if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED && service!=null)
+                service.setDriveMode(true);
+            else toast("Precise location is needed for Drive Mode.");
+            if(service!=null) sync();
+        } else if (code == LOCATION) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 if (service == null) pendingAutomatic = true;
                 else if (!service.setAutomatic(true)) toast(service.error());

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application android:label="KarFM" android:theme="@style/KarFMTheme" android:allowBackup="false" android:icon="@drawable/ic_karfm">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -14,5 +15,6 @@
             </intent-filter>
         </activity>
         <service android:name=".PlayerService" android:exported="false" android:foregroundServiceType="mediaPlayback|location" />
+        <service android:name=".AnalysisJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
